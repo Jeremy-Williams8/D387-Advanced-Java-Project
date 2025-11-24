@@ -22,6 +22,9 @@ public class ReservationEntity {
     @JoinColumn(name = "room_id", nullable = false)
     private RoomEntity roomEntity;
 
+    @Column(name = "time_zone")
+    private String timeZone;
+
     public ReservationEntity() {
     }
 
@@ -63,6 +66,13 @@ public class ReservationEntity {
         this.roomEntity = roomEntity;
     }
 
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public void setTimeZone(String timeZone) {
+        this.timeZone = timeZone;
+    }
     @Override
     public String toString() {
         return "ReservationEntity{" +
@@ -70,6 +80,7 @@ public class ReservationEntity {
                 ", checkin=" + checkin +
                 ", checkout=" + checkout +
                 ", roomEntity=" + roomEntity +
+                ", timeZone='" + timeZone + '\'' +
                 '}';
     }
 }

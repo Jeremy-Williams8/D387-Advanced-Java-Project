@@ -1,13 +1,11 @@
 package edu.wgu.d387_sample_code.rest;
 
-
 import edu.wgu.d387_sample_code.convertor.*;
 import edu.wgu.d387_sample_code.entity.ReservationEntity;
 import edu.wgu.d387_sample_code.entity.RoomEntity;
 import edu.wgu.d387_sample_code.model.request.ReservationRequest;
 import edu.wgu.d387_sample_code.model.response.ReservableRoomResponse;
 import edu.wgu.d387_sample_code.model.response.ReservationResponse;
-//import edu.wgu.d387_sample_code.repository.PageableRoomRepository;
 import edu.wgu.d387_sample_code.repository.ReservationRepository;
 import edu.wgu.d387_sample_code.repository.RoomRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,19 +18,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.TimeZone;
 
 @RestController
 @RequestMapping(ResourceConstants.ROOM_RESERVATION_V1)
@@ -42,30 +33,26 @@ public class ReservationResource {
     @Autowired
     ApplicationContext context;
 
-       // @Autowired
-       // PageableRoomRepository pageableRoomRepository;
+    @Autowired
+    RoomRepository roomRepository;
 
-        @Autowired
-        RoomRepository roomRepository;
+    @Autowired
+    ReservationRepository reservationRepository;
 
-        @Autowired
-        ReservationRepository reservationRepository;
+    @Autowired
+    ConversionService conversionService;
 
-        @Autowired
-        ConversionService conversionService;
-
-        @Autowired
-        private RoomEntityToReservableRoomResponseConverter converter;
+    @Autowired
+    private RoomEntityToReservableRoomResponseConverter converter;
 
     @RequestMapping(path ="", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
     public Page<ReservableRoomResponse> getAvailableRooms (
             @RequestParam(value = "checkin")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-                    LocalDate checkin,
+            LocalDate checkin,
             @RequestParam(value = "checkout")
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-                    LocalDate checkout, Pageable pageable) {
-
+            LocalDate checkout, Pageable pageable) {
 
         RoomService roomService=context.getBean(RoomServiceImpl.class);
         ReservationService reservationService=context.getBean(ReservationServiceImpl.class);
@@ -85,7 +72,7 @@ public class ReservationResource {
     @RequestMapping(path = "/{roomId}", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<RoomEntity> getRoomById(
             @PathVariable
-                    Long roomId) {
+            Long roomId) {
 
         Optional<RoomEntity> result  = roomRepository.findById(roomId);
         RoomEntity roomEntity= null;
@@ -94,8 +81,6 @@ public class ReservationResource {
             roomEntity= result.get();
         }
         else {
-            // we didn't find the employee
-            //throw new RuntimeException("Did not find part id - " + theId);
             return null;
         }
 
@@ -106,12 +91,22 @@ public class ReservationResource {
             consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ReservationResponse> createReservation(
             @RequestBody
-            ReservationRequest reservationRequest) {
+            ReservationRequest reservationRequest,
+            @RequestHeader(value = "Time-Zone", required = false) String timeZone) {
 
-            ReservationEntity reservationEntity = conversionService.convert(reservationRequest, ReservationEntity.class);
-            reservationRepository.save(reservationEntity);
+        ReservationEntity reservationEntity = conversionService.convert(reservationRequest, ReservationEntity.class);
+
+        // Set time zone from header or use default
+        if (timeZone != null && !timeZone.trim().isEmpty()) {
+            reservationEntity.setTimeZone(timeZone);
+        } else {
+            reservationEntity.setTimeZone(TimeZone.getDefault().getID());
+        }
+
+        reservationRepository.save(reservationEntity);
         ReservationService repository=context.getBean(ReservationServiceImpl.class);
-            reservationEntity=repository.findLast();
+        reservationEntity=repository.findLast();
+
         Optional<RoomEntity> result  = roomRepository.findById(reservationRequest.getRoomId());
         RoomEntity roomEntity= null;
 
@@ -119,21 +114,17 @@ public class ReservationResource {
             roomEntity= result.get();
         }
         else {
-            // we didn't find the employee
-            //throw new RuntimeException("Did not find part id - " + theId);
             return null;
         }
 
         roomEntity.addReservationEntity(reservationEntity);
-            roomRepository.save(roomEntity);
-            reservationEntity.setRoomEntity(roomEntity);
+        roomRepository.save(roomEntity);
+        reservationEntity.setRoomEntity(roomEntity);
 
-            ReservationResponse reservationResponse =
-                    conversionService.convert(reservationEntity, ReservationResponse.class);
+        ReservationResponse reservationResponse =
+                conversionService.convert(reservationEntity, ReservationResponse.class);
 
-
-            return new ResponseEntity<>(reservationResponse, HttpStatus.CREATED);
-       // return new ResponseEntity<>(new ReservationResponse(), HttpStatus.CREATED);
+        return new ResponseEntity<>(reservationResponse, HttpStatus.CREATED);
     }
 
     @RequestMapping(path = "", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE,
@@ -152,5 +143,4 @@ public class ReservationResource {
 
         return new ResponseEntity<Void>(HttpStatus.NO_CONTENT);
     }
-
 }

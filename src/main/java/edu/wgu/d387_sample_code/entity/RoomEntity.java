@@ -13,70 +13,119 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.OneToMany;
 import javax.persistence.Table;
+import javax.persistence.Transient;
 
 
 @Entity
 @Table(name = "Room")
 public class RoomEntity {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.AUTO)
-	private Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.AUTO)
+    private Long id;
 
-	@NotNull
-	private Integer roomNumber;
+    @NotNull
+    private Integer roomNumber;
 
-	@NotNull
-	private String price;
+    @NotNull
+    private String price;
 
-	@OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST)
-	private List<ReservationEntity> reservationEntityList;
+    @OneToMany(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST)
+    private List<ReservationEntity> reservationEntityList;
 
-	public RoomEntity() {
-	}
+    @Transient
+    private String priceUSD;
 
-	public RoomEntity(Integer roomNumber, String price) {
-		this.roomNumber = roomNumber;
-		this.price = price;
-	}
+    @Transient
+    private String priceCAD;
 
-	public Long getId() {
-		return id;
-	}
+    @Transient
+    private String priceEUR;
 
-	public void setId(Long id) {
-		this.id = id;
-	}
+    public RoomEntity() {
+    }
 
-	public Integer getRoomNumber() {
-		return roomNumber;
-	}
+    public RoomEntity(Integer roomNumber, String price) {
+        this.roomNumber = roomNumber;
+        this.price = price;
+        calculateCurrencyPrices();
+    }
 
-	public void setRoomNumber(Integer roomNumber) {
-		this.roomNumber = roomNumber;
-	}
+    public Long getId() {
+        return id;
+    }
 
-	public String getPrice() {
-		return price;
-	}
+    public void setId(Long id) {
+        this.id = id;
+    }
 
-	public void setPrice(String price) {
-		this.price = price;
-	}
+    public Integer getRoomNumber() {
+        return roomNumber;
+    }
 
-	public List<ReservationEntity> getReservationEntityList() {
-		return reservationEntityList;
-	}
+    public void setRoomNumber(Integer roomNumber) {
+        this.roomNumber = roomNumber;
+    }
 
-	public void setReservationEntityList(List<ReservationEntity> reservationEntityList) {
-		this.reservationEntityList = reservationEntityList;
-	}
+    public String getPrice() {
+        return price;
+    }
 
-	public void addReservationEntity(ReservationEntity reservationEntity) {
-		if (null == reservationEntityList)
-			reservationEntityList = new ArrayList<>();
+    public void setPrice(String price) {
+        this.price = price;
+        calculateCurrencyPrices();
+    }
 
-		reservationEntityList.add(reservationEntity);
-	}
+    public List<ReservationEntity> getReservationEntityList() {
+        return reservationEntityList;
+    }
 
+    public void setReservationEntityList(List<ReservationEntity> reservationEntityList) {
+        this.reservationEntityList = reservationEntityList;
+    }
+
+    public void addReservationEntity(ReservationEntity reservationEntity) {
+        if (null == reservationEntityList)
+            reservationEntityList = new ArrayList<>();
+
+        reservationEntityList.add(reservationEntity);
+    }
+
+    private void calculateCurrencyPrices() {
+        if (price != null && !price.isEmpty()) {
+            try {
+                String cleanPrice = price.replaceAll("[^\\d.]", "");
+                double basePrice = Double.parseDouble(cleanPrice);
+
+                this.priceUSD = String.format("$%.2f", basePrice);
+                this.priceCAD = String.format("C$%.2f", basePrice * 1.35);
+                this.priceEUR = String.format("€%.2f", basePrice * 0.85);
+            } catch (NumberFormatException e) {
+                this.priceUSD = price;
+                this.priceCAD = price;
+                this.priceEUR = price;
+            }
+        }
+    }
+
+    public String getPriceUSD() {
+        if (priceUSD == null) {
+            calculateCurrencyPrices();
+        }
+        return priceUSD;
+    }
+
+    public String getPriceCAD() {
+        if (priceCAD == null) {
+            calculateCurrencyPrices();
+        }
+        return priceCAD;
+    }
+
+    public String getPriceEUR() {
+        if (priceEUR == null) {
+            calculateCurrencyPrices();
+        }
+        return priceEUR;
+    }
 }
